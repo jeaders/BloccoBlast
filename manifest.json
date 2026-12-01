@@ -1,0 +1,10 @@
+{
+  "name": "Blocco Blast",
+  "short_name": "Blocco Blast",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080b22",
+  "theme_color": "#080b22",
+  "icons": []
+}
