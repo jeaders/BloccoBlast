@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#080b22">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Blocco Blast">
 <meta name="description" content="BloccoBlast — puzzle a blocchi per PC, smartphone e tablet.">
 <meta name="author" content="Alex Mirici Web Developer">
 <meta name="copyright" content="© 2026 Alex Mirici Web Developer">
@@ -17,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <title>BloccoBlast — Neon Edition</title>
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -200,6 +204,19 @@
       <button class="ghost-btn" id="tutNext">AVANTI</button>
     </div>
     <button class="ghost-btn wide" id="tutClose" style="margin-top:14px;">CHIUDI</button>
+  </div>
+</div>
+
+<!-- INSTALLA -->
+<div class="overlay" id="installScreen">
+  <div class="panel">
+    <img class="install-icon" src="icon-192.png" alt="Blocco Blast" width="72" height="72">
+    <h1 class="logo sm">INSTALLA L'APP</h1>
+    <p id="installText">Aggiungi BloccoBlast alla schermata home: si apre a tutto schermo e funziona anche offline.</p>
+    <button class="cta" id="installNow">INSTALLA</button>
+    <div class="home-actions">
+      <button class="ghost-btn" id="installLater">NON ORA</button>
+    </div>
   </div>
 </div>
 

@@ -163,6 +163,7 @@ const statusVal   = $("#statusVal");
 const pauseBtn  = $("#pauseBtn");
 const undoBtn   = $("#undoBtn");
 const shuffleBtn  = $("#shuffleBtn"), shuffleCountEl = $("#shuffleCount");
+const pbRotEl   = $("#pbRot"), pbBombEl = $("#pbBomb");
 const tutorialScreen = $("#tutorialScreen");
 const tutorialStepEl = $("#tutorialStep");
 const tutPrev = $("#tutPrev"), tutNext = $("#tutNext"), tutClose = $("#tutClose");
@@ -259,9 +260,16 @@ function sfxNewRecord() { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.34, 
    LAYOUT
    ============================================================ */
 let boardSize = 300;
+let layoutDone = false;
 function layout() {
   const r = wrapEl.getBoundingClientRect();
   const s = Math.max(200, Math.floor(Math.min(r.width, r.height)));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const canvasW = Math.round(s * dpr);
+  // niente lavoro se nulla è cambiato: su Android i resize della barra URL
+  // arrivano di continuo e ricostruire il vassoio ogni volta causa scatti
+  if (layoutDone && s === boardSize && canvasW === fxCanvas.width) return;
+  layoutDone = true;
   boardSize = s;
   frameEl.style.width = s + "px";
   frameEl.style.height = s + "px";
@@ -270,9 +278,8 @@ function layout() {
   frameEl.style.setProperty("--pad", pad + "px");
   frameEl.style.setProperty("--gap", gap + "px");
 
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  fxCanvas.width = Math.round(s * dpr);
-  fxCanvas.height = Math.round(s * dpr);
+  fxCanvas.width = canvasW;
+  fxCanvas.height = canvasW;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   renderTray(false);
 }
@@ -362,6 +369,7 @@ function refreshPalette() {
 let particles = [];
 let fxRaf = null;
 function spawnBurst(x, y, colorIdx, count = 9) {
+  if (particles.length > 200) return; // tetto per i dispositivi più lenti
   const col = paletteCache[colorIdx] || "#fff";
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
@@ -456,6 +464,7 @@ function rotateShape(shape) {
    ============================================================ */
 function renderTray(animate) {
   const g = boardGeom();
+  const slotRects = slotEls.map(s => s.getBoundingClientRect());
   slotEls.forEach((slot, i) => {
     const piece = S.pieces[i];
     const holder = slot.querySelector(".piece");
@@ -466,7 +475,7 @@ function renderTray(animate) {
     if (!piece) return;
 
     const sh = piece.shape;
-    const sr = slot.getBoundingClientRect();
+    const sr = slotRects[i];
     const availW = Math.max(20, sr.width * 0.80);
     const availH = Math.max(20, sr.height * 0.80);
     const maxCell = g.cell * 0.92;
@@ -529,28 +538,33 @@ function findFullLines() {
   }
   return { rows, cols };
 }
-function explodeCell(r, c) {
+function explodeCell(r, c, pre) {
   const color = S.grid[r][c];
   if (color === null) return;
   S.grid[r][c] = null;
   const cell = cellAt(r, c);
-  const cr = cell.getBoundingClientRect();
-  const fr = frameEl.getBoundingClientRect();
+  let x, y, w, h;
+  if (pre) { x = pre.x; y = pre.y; w = pre.w; h = pre.h; }
+  else {
+    const cr = cell.getBoundingClientRect();
+    const fr = frameEl.getBoundingClientRect();
+    x = cr.left - fr.left; y = cr.top - fr.top; w = cr.width; h = cr.height;
+  }
 
   const clone = makeBlock(color, "boom");
   clone.style.position = "absolute";
-  clone.style.left = (cr.left - fr.left) + "px";
-  clone.style.top = (cr.top - fr.top) + "px";
-  clone.style.width = cr.width + "px";
-  clone.style.height = cr.height + "px";
+  // inset va azzerato PRIMA di left/top: scritto dopo li riportava ad auto
+  // e tutte le esplosioni partivano dall'angolo in alto a sinistra
   clone.style.inset = "auto";
+  clone.style.left = x + "px";
+  clone.style.top = y + "px";
+  clone.style.width = w + "px";
+  clone.style.height = h + "px";
   fxDom.appendChild(clone);
   setTimeout(() => clone.remove(), 560);
   cell.innerHTML = "";
 
-  const cx = cr.left - fr.left + cr.width / 2;
-  const cy = cr.top - fr.top + cr.height / 2;
-  spawnBurst(cx, cy, color, 8);
+  spawnBurst(x + w / 2, y + h / 2, color, 8);
 }
 function lineFlash(horizontal, index, geom) {
   const el = document.createElement("div");
@@ -604,15 +618,18 @@ function placePiece(idx, r0, c0) {
     rows.forEach(r => { for (let c = 0; c < N; c++) { const k = r + "," + c; if (!seen.has(k)) { seen.add(k); coords.push([r, c]); } } });
     cols.forEach(c => { for (let r = 0; r < N; r++) { const k = r + "," + c; if (!seen.has(k)) { seen.add(k); coords.push([r, c]); } } });
 
+    // tutte le misure in un colpo solo, poi le animazioni: leggere il layout
+    // dopo ogni scrittura forzava un reflow per ogni cella esplosa
     let ax = 0, ay = 0;
     const fr = frameEl.getBoundingClientRect();
-    coords.forEach(([r, c], i) => {
+    const rects = coords.map(([r, c]) => {
       const cr = cellAt(r, c).getBoundingClientRect();
-      ax += cr.left - fr.left + cr.width / 2;
-      ay += cr.top - fr.top + cr.height / 2;
-      setTimeout(() => explodeCell(r, c), i * 14);
+      const m = { x: cr.left - fr.left, y: cr.top - fr.top, w: cr.width, h: cr.height };
+      ax += m.x + m.w / 2; ay += m.y + m.h / 2;
+      return m;
     });
     ax /= coords.length; ay /= coords.length;
+    coords.forEach(([r, c], i) => setTimeout(() => explodeCell(r, c, rects[i]), i * 14));
 
     rows.forEach(r => lineFlash(true, r, geom));
     cols.forEach(c => lineFlash(false, c, geom));
@@ -689,9 +706,8 @@ function updateHUD() {
   rotBtn.classList.toggle("empty", S.rotations <= 0);
   bombBtn.classList.toggle("empty", S.bombs <= 0);
   bombBtn.classList.toggle("armed", S.bombArmed);
-  const pbRot = $("#pbRot"), pbBomb = $("#pbBomb");
-  if (pbRot) pbRot.style.width = (S.rotations >= MAX_ROT ? 100 : (S.rotProgress / 3) * 100) + "%";
-  if (pbBomb) pbBomb.style.width = (S.bombs >= MAX_BOMB ? 100 : (S.bombProgress / 5) * 100) + "%";
+  pbRotEl.style.width = (S.rotations >= MAX_ROT ? 100 : (S.rotProgress / 3) * 100) + "%";
+  pbBombEl.style.width = (S.bombs >= MAX_BOMB ? 100 : (S.bombProgress / 5) * 100) + "%";
   updateStatusBar();
   undoBtn.classList.toggle("off", !(S.undoLeft > 0 && lastUndoSnap));
   shuffleBtn.classList.toggle("empty", S.shuffleLeft <= 0);
@@ -864,17 +880,26 @@ $("#tutorialSettingsBtn").addEventListener("click", () => { sfxTap(); showTutori
    DRAG & DROP
    ============================================================ */
 let drag = null;
-function clearGhost() { cellEls.forEach(c => c.classList.remove("g-ok", "g-no", "g-bomb")); }
+// solo le celle dell'anteprima precedente vengono toccate ad ogni pointermove:
+// ripulire tutte e 64 le celle ad ogni evento era la causa principale degli scatti
+let ghostCells = [];
+function clearGhost() {
+  if (!ghostCells.length) return;
+  for (let i = 0; i < ghostCells.length; i++) ghostCells[i].classList.remove("g-ok", "g-no");
+  ghostCells.length = 0;
+}
 function updateGhost(origin, valid, color) {
   clearGhost();
   if (!origin || !drag) return;
   const { cells } = drag.piece.shape;
+  const cls = valid ? "g-ok" : "g-no";
   cells.forEach(([dr, dc]) => {
     const r = origin.r + dr, c = origin.c + dc;
     if (r < 0 || c < 0 || r >= N || c >= N) return;
     const cell = cellAt(r, c);
     cell.style.setProperty("--bc", "var(--c" + color + ")");
-    cell.classList.add(valid ? "g-ok" : "g-no");
+    cell.classList.add(cls);
+    ghostCells.push(cell);
   });
 }
 function buildGhostPiece(piece) {
@@ -1035,13 +1060,18 @@ function detonate(r0, c0) {
   if (navigator.vibrate) { try { navigator.vibrate([30, 40, 60]); } catch (e) {} }
 
   let n = 0;
+  const fr = frameEl.getBoundingClientRect();
+  const targets = [];
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
       const r = r0 + dr, c = c0 + dc;
       if (r < 0 || c < 0 || r >= N || c >= N) continue;
-      if (S.grid[r][c] !== null) { explodeCell(r, c); n++; }
+      if (S.grid[r][c] === null) continue;
+      const cr = cellAt(r, c).getBoundingClientRect();
+      targets.push({ r, c, rect: { x: cr.left - fr.left, y: cr.top - fr.top, w: cr.width, h: cr.height } });
     }
   }
+  targets.forEach(t => { explodeCell(t.r, t.c, t.rect); n++; });
   const g = boardGeom();
   const cx = g.pad + c0 * g.step + g.cell / 2;
   const cy = g.pad + r0 * g.step + g.cell / 2;
@@ -1115,7 +1145,13 @@ function lbLoad(mode) {
   try { const a = JSON.parse(store.get(lbKey(mode), "[]")); return Array.isArray(a) ? a : []; }
   catch (e) { return []; }
 }
-function lbSave(mode, arr) { store.set(lbKey(mode), JSON.stringify(arr)); }
+// i record stanno in memoria: rileggerli da localStorage (con JSON.parse)
+// ad ogni piazzamento era un costo sincrono inutile sui telefoni più lenti
+const bestMem = Object.create(null);
+function lbSave(mode, arr) {
+  store.set(lbKey(mode), JSON.stringify(arr));
+  bestMem[lbKey(mode)] = arr.length ? arr[0].score : 0;
+}
 function lbAdd(mode, entry) {
   const arr = lbLoad(mode);
   arr.push(entry);
@@ -1127,8 +1163,12 @@ function lbAdd(mode, entry) {
 function totalLines() { return parseInt(store.get("bb_total_lines", "0"), 10) || 0; }
 function levelOf(t) { return Math.floor(t / 25) + 1; }
 function modeBest(mode) {
-  const a = lbLoad(mode);
-  return a.length ? a[0].score : 0;
+  const k = lbKey(mode);
+  if (bestMem[k] === undefined) {
+    const a = lbLoad(mode);
+    bestMem[k] = a.length ? a[0].score : 0;
+  }
+  return bestMem[k];
 }
 function renderLeaderboard(mode) {
   lbMode = mode;
@@ -1511,6 +1551,72 @@ document.addEventListener("contextmenu", e => { if (e.target.closest("#tray, #bo
 document.addEventListener("gesturestart", e => e.preventDefault());
 
 /* ============================================================
+   INSTALLAZIONE (PWA)
+   ============================================================ */
+const installScreen = $("#installScreen");
+const installNowBtn = $("#installNow");
+const installLaterBtn = $("#installLater");
+const homeEl = $("#homeScreen");
+const INSTALL_SNOOZE_MS = 3 * 86400000; // dopo un "NON ORA" niente domande per 3 giorni
+let deferredInstall = null;
+
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+function isAppInstalled() {
+  return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    window.navigator.standalone === true;
+}
+function installSnoozed() {
+  const t = parseInt(store.get("bb_install_snooze", "0"), 10) || 0;
+  return Date.now() - t < INSTALL_SNOOZE_MS;
+}
+function dismissInstall() {
+  store.set("bb_install_snooze", String(Date.now()));
+  installScreen.classList.remove("show");
+}
+function showInstallPrompt() {
+  if (isAppInstalled() || installSnoozed()) return;
+  if (!deferredInstall && !isIOS) return;        // il browser non offre il prompt nativo
+  if (S.running || drag) return;
+  if (!homeEl.classList.contains("show")) return; // mai sopra classifiche, tutorial o pausa
+  installScreen.classList.add("show");
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  setTimeout(showInstallPrompt, 900);
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  dismissInstall();
+  toast("App installata. Buon divertimento!", 2600);
+});
+
+installNowBtn.addEventListener("click", async () => {
+  sfxTap();
+  if (!deferredInstall) { dismissInstall(); return; } // su iOS il pannello è solo un promemoria
+  const ev = deferredInstall;
+  deferredInstall = null;
+  installScreen.classList.remove("show");
+  try {
+    await ev.prompt();
+    const choice = await ev.userChoice;
+    if (!choice || choice.outcome !== "accepted") dismissInstall();
+  } catch (err) {
+    dismissInstall();
+  }
+});
+installLaterBtn.addEventListener("click", () => { sfxTap(); dismissInstall(); });
+
+if (isIOS && !isAppInstalled()) {
+  $("#installText").textContent = "Aggiungi BloccoBlast alla schermata Home: tocca il tasto Condividi del browser, poi \"Aggiungi a Home\".";
+  installNowBtn.textContent = "HO CAPITO";
+  setTimeout(showInstallPrompt, 1200);
+}
+
+/* ============================================================
    INIT
    ============================================================ */
 function init() {
@@ -1534,6 +1640,6 @@ function init() {
 init();
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").catch(() => {});
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
 }
 
