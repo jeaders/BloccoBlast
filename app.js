@@ -731,6 +731,7 @@ function updateHUD() {
   undoBtn.classList.toggle("off", !(S.undoLeft > 0 && lastUndoSnap));
   shuffleBtn.classList.toggle("empty", S.shuffleLeft <= 0);
   shuffleCountEl.textContent = S.shuffleLeft;
+  scheduleSave();
 }
 function toast(msg, ms = 2200) {
   toastEl.textContent = msg;
@@ -1135,15 +1136,47 @@ function getStreak() {
   try { const o = JSON.parse(store.get("bb_daily_streak", "{}")); return (o && typeof o === "object") ? o : {}; }
   catch (e) { return {}; }
 }
+function yesterdayStr() {
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  return y.getFullYear() + "-" + pad2(y.getMonth() + 1) + "-" + pad2(y.getDate());
+}
+// serie ancora viva: l'obiettivo è stato fatto oggi o ieri
+function streakNow() {
+  const st = getStreak();
+  if (!st.last || !st.n) return 0;
+  if (st.last === todayStr()) return st.n;
+  return st.last === yesterdayStr() ? st.n : 0;
+}
 function bumpStreak() {
   const st = getStreak();
   const today = todayStr();
-  if (st.last === today) return st.n || 1;
-  const y = new Date(); y.setDate(y.getDate() - 1);
-  const yStr = y.getFullYear() + "-" + pad2(y.getMonth() + 1) + "-" + pad2(y.getDate());
-  const n = st.last === yStr ? (st.n || 0) + 1 : 1;
-  store.set("bb_daily_streak", JSON.stringify({ last: today, n }));
-  return n;
+  if (st.last === today) return st; // già contato oggi
+  const n = st.last === yesterdayStr() ? (st.n || 0) + 1 : 1;
+  const out = { last: today, n };
+  store.set("bb_daily_streak", JSON.stringify(out));
+  return out;
+}
+// premi di serie: una bomba al 3° giorno, una Mescola ogni 7 giorni.
+// I giorni premiati vengono segnati, così rifare la sfida oggi non li raddoppia.
+function grantStreakReward(n) {
+  const st = getStreak();
+  const today = todayStr();
+  const out = [];
+  let changed = false;
+  if (n === 3 && st.r3 !== today) {
+    if (S.bombs < MAX_BOMB) { S.bombs++; out.push("+1 bomba"); }
+    else { S.shuffleLeft++; out.push("+1 mescola"); }
+    st.r3 = today;
+    changed = true;
+  }
+  if (n > 0 && n % 7 === 0 && st.r7 !== today) {
+    S.shuffleLeft++;
+    out.push("+1 mescola");
+    st.r7 = today;
+    changed = true;
+  }
+  if (changed) store.set("bb_daily_streak", JSON.stringify(st));
+  return out;
 }
 function goalValue() {
   if (!S.goal) return 0;
@@ -1156,9 +1189,14 @@ function checkGoal() {
   if (goalValue() < S.goal.target) return;
   S.goal.done = true;
   S.score += 250;
-  const streak = bumpStreak();
+  const n = (bumpStreak().n) || 1;
+  const rewards = grantStreakReward(n);
   sfxGoal();
-  toast("Obiettivo di oggi completato! +250" + (streak > 1 ? " · serie " + streak + " giorni" : ""), 3200);
+  toast(
+    "Obiettivo di oggi completato! +250 · serie " + n + (n === 1 ? " giorno" : " giorni") +
+    (rewards.length ? " · " + rewards.join(" · ") : ""),
+    4200
+  );
   floatText("OBIETTIVO!", boardSize / 2, boardSize * 0.45);
   if (navigator.vibrate) { try { navigator.vibrate([20, 40, 20, 40, 40]); } catch (e) {} }
   updateHUD();
@@ -1224,6 +1262,7 @@ function tick() {
   if (!S.running || S.paused || S.over) return;
   if (S.mode === "sprint") {
     S.timer--;
+    scheduleSave(); // il tempo residuo fa parte della partita salvata
     if (S.timer <= 0) { S.timer = 0; updateTimerUI(); gameOver("Tempo scaduto"); return; }
     updateTimerUI();
   }
@@ -1273,9 +1312,115 @@ function riseRow() {
 }
 
 /* ============================================================
+   RIPRESA PARTITA
+   Su telefono l'app viene sospesa o chiusa: la partita in corso resta
+   su localStorage e dalla home si riprende da dove era rimasta.
+   ============================================================ */
+const RUN_KEY = "bb_run";
+let saveTimer = 0;
+function clonePiece(p) {
+  if (!p || !p.shape || !Array.isArray(p.shape.cells)) return null;
+  return {
+    shape: {
+      rows: p.shape.rows, cols: p.shape.cols, area: p.shape.area,
+      cells: p.shape.cells.map(c => [c[0], c[1]])
+    },
+    color: typeof p.color === "number" ? p.color : 0
+  };
+}
+function runSnapshot() {
+  return {
+    v: 1,
+    mode: S.mode,
+    date: todayStr(),
+    grid: S.grid.map(r => r.slice()),
+    pieces: S.pieces.map(clonePiece),
+    score: S.score, combo: S.combo, lines: S.lines, bestCombo: S.bestCombo,
+    rotations: S.rotations, bombs: S.bombs, rotProgress: S.rotProgress, bombProgress: S.bombProgress,
+    timer: S.timer, risen: S.risen, riseEvery: S.riseEvery, riseIn: S.riseIn, riseCycle: S.riseCycle,
+    goal: S.goal ? { ...S.goal } : null,
+    undoLeft: S.undoLeft, shuffleLeft: S.shuffleLeft,
+    undo: lastUndoSnap
+  };
+}
+// scrittura rimandata: le esplosioni delle linee liberano la griglia dentro
+// dei setTimeout, quindi salvare subito registrerebbe uno stato a metà
+function saveRunNow() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  if (!S.running || S.over || !S.grid.length) return;
+  try { store.set(RUN_KEY, JSON.stringify(runSnapshot())); } catch (e) {}
+}
+function scheduleSave() {
+  if (!S.running || S.over) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveRunNow, 300);
+}
+function clearRun() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  try { localStorage.removeItem(RUN_KEY); } catch (e) {}
+}
+function loadRun() {
+  try {
+    const raw = store.get(RUN_KEY, "");
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (!o || o.v !== 1 || !MODES[o.mode]) return null;
+    if (!Array.isArray(o.grid) || o.grid.length !== N) return null;
+    if (!Array.isArray(o.pieces) || o.pieces.length !== 3) return null;
+    if (o.mode === "daily" && o.date !== todayStr()) return null; // sfida di un altro giorno
+    return o;
+  } catch (e) { return null; }
+}
+function resumeRun() {
+  const o = loadRun();
+  if (!o) { clearRun(); if (S.running) return false; startGame(S.mode); return false; }
+  try {
+    startGame(o.mode, true);
+    S.score = o.score || 0;
+    S.combo = o.combo || 0;
+    S.lines = o.lines || 0;
+    S.bestCombo = o.bestCombo || 0;
+    S.rotations = o.rotations | 0;
+    S.bombs = o.bombs | 0;
+    S.rotProgress = o.rotProgress || 0;
+    S.bombProgress = o.bombProgress || 0;
+    S.timer = o.timer | 0;
+    S.risen = o.risen | 0;
+    S.riseEvery = o.riseEvery || 5;
+    S.riseIn = o.riseIn || 3;
+    S.riseCycle = o.riseCycle || S.riseEvery;
+    S.goal = o.goal && typeof o.goal === "object" ? { ...o.goal } : null;
+    S.undoLeft = o.undoLeft | 0;
+    S.shuffleLeft = o.shuffleLeft | 0;
+    S.grid = o.grid.map(row => Array.from({ length: N }, (_, i) => {
+      const v = row ? row[i] : null;
+      return (typeof v === "number" && v >= 0 && v < COLORS) ? v : null;
+    }));
+    S.pieces = o.pieces.map(clonePiece);
+    lastUndoSnap = (o.undo && Array.isArray(o.undo.grid) && o.undo.grid.length === N) ? o.undo : null;
+    if (S.mode === "sprint" && S.timer <= 0) S.timer = 1;
+    clearBoardDom();
+    redrawBoard(false);
+    renderTray(false);
+    updateHUD();
+    updateStatusBar();
+    if (S.mode === "sprint") { timerEl.hidden = false; updateTimerUI(); }
+    saveRunNow();
+    toast("Partita ripresa", 2000);
+    return true;
+  } catch (e) {
+    clearRun();
+    startGame(o.mode);
+    return false;
+  }
+}
+
+/* ============================================================
    FLUSSO DI GIOCO
    ============================================================ */
-function startGame(mode) {
+function startGame(mode, resume) {
   S.mode = MODE_ORDER.indexOf(mode) >= 0 ? mode : "classic";
   S.score = 0; S.combo = 0; S.lines = 0; S.bestCombo = 0;
   S.rotations = 3; S.bombs = 1;
@@ -1314,17 +1459,19 @@ function startGame(mode) {
   if (S.mode === "sprint") updateTimerUI();
   if (S.mode === "sprint") startTick(); else stopTick();
 
-  if (S.mode === "endless") {
+  if (S.mode === "endless" && !resume) {
     seedBottomRows(2);
     redrawBoard(false);
     setTimeout(function () { toast("Tra 3 mosse sale la prima riga. Le linee rimandano la salita!", 4000); }, 500);
   }
   updateStatusBar();
   pauseBtn.hidden = false;
+  saveRunNow();
 }
 function pauseGame() {
   if (!S.running || S.over || S.paused) return;
   if (drag) onCancel();
+  saveRunNow();
   S.paused = true;
   statusEl.hidden = true;
   $("#pauseStats").innerHTML =
@@ -1340,6 +1487,7 @@ function resumeGame() {
   layout();
 }
 function quitToHome() {
+  saveRunNow(); // la partita lasciata a metà resta riprendibile dalla home
   S.running = false; S.paused = false; S.over = false;
   hideNoMoves();
   stopTick();
@@ -1422,6 +1570,7 @@ function checkGameOver() {
 function gameOver(reason) {
   if (S.over) return;
   hideNoMoves();
+  clearRun(); // partita finita: niente da riprendere
   S.over = true;
   S.running = false;
   S.paused = false;
@@ -1504,8 +1653,8 @@ function renderHome() {
     b.dataset.mode = m;
     const best = modeBest(m);
     const desc = m === "daily" ? info.goal.text(info.goal.target) : cfg.desc;
-    const st = getStreak();
-    const streakTxt = (m === "daily" && st.last === info.date && st.n > 1) ? " · serie " + st.n : "";
+    const stn = streakNow();
+    const streakTxt = (m === "daily" && stn > 1) ? " · serie " + stn + " 🔥" : "";
     b.innerHTML =
       '<span class="m-ico">' + ICONS[cfg.icon] + '</span>' +
       '<span class="m-name">' + (m === "daily" ? "Sfida di oggi" : cfg.name) + '</span>' +
@@ -1526,9 +1675,25 @@ function renderHome() {
         '<span class="lvl-track"><span class="lvl-fill" style="width:' + (into / 25 * 100) + '%"></span></span>' +
       '</span>';
   }
+  const stnNow = streakNow();
   $("#dailyNote").textContent = S.mode === "daily"
-    ? "Sfida del " + info.date + " · stesso identico puzzle per tutti"
+    ? "Sfida del " + info.date + " · " + (stnNow > 0
+        ? "serie " + stnNow + (stnNow === 1 ? " giorno" : " giorni") + " · bomba al 3°, Mescola ogni 7"
+        : "completa l'obiettivo per iniziare la serie")
     : "";
+
+  // partita lasciata a metà: RIPRENDI in cima alla home
+  const run = loadRun();
+  if (!run && !S.running) clearRun(); // salvataggi di sfide di altri giorni o corrotti: via
+  const rb = $("#resumeRunBtn");
+  if (rb) {
+    rb.hidden = !run;
+    if (run) {
+      const shortName = { classic: "CLASSICA", sprint: "SPRINT", endless: "INFERNO", daily: "SFIDA" };
+      rb.textContent = "RIPRENDI · " + (shortName[run.mode] || "") + " · " +
+        (run.score || 0).toLocaleString("it-IT") + " PT";
+    }
+  }
 }
 const SKINS = [
   { id: "neon", name: "Neon" }, { id: "gel", name: "Gel" }, { id: "gem", name: "Gemme" },
@@ -1616,6 +1781,7 @@ $("#playBtn").addEventListener("click", () => {
   tone(660, 0.1, "sine", 0.1, 0, 990);
   startGame(S.mode);
 });
+$("#resumeRunBtn").addEventListener("click", () => { audio(); sfxTap(); resumeRun(); });
 $("#lbBtn").addEventListener("click", () => { sfxTap(); renderLeaderboard(lbMode); openScreen("lbScreen", "homeScreen"); });
 $("#styleBtn").addEventListener("click", () => { sfxTap(); renderStyles(); openScreen("styleScreen", "homeScreen"); });
 $("#lbBack").addEventListener("click", () => { sfxTap(); backScreen(); });
@@ -1629,6 +1795,10 @@ $("#againBtn").addEventListener("click", () => { sfxTap(); startGame(S.mode); })
 $("#overLb").addEventListener("click", () => { sfxTap(); renderLeaderboard(S.mode); openScreen("lbScreen", "overScreen"); });
 $("#overHome").addEventListener("click", () => { sfxTap(); quitToHome(); });
 $$("#lbTabs .tab").forEach(t => t.addEventListener("click", () => { sfxTap(); renderLeaderboard(t.dataset.lb); }));
+
+// chiudere o cambiare app: la partita in corso va salvata subito
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveRunNow(); });
+window.addEventListener("pagehide", saveRunNow);
 
 window.addEventListener("resize", queueLayout);
 window.addEventListener("orientationchange", () => setTimeout(layout, 220));

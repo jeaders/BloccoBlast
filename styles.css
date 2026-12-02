@@ -504,6 +504,13 @@ body{
   box-shadow: 0 12px 28px rgba(0,0,0,.45), 0 0 26px var(--glow);
 }
 #installAppBtn[hidden]{ display:none !important; }
+#resumeRunBtn{
+  margin-bottom: 10px;
+  background: linear-gradient(100deg, var(--accent2), var(--accent));
+  color:#0a0618;
+  box-shadow: 0 10px 26px rgba(0,0,0,.4), 0 0 30px var(--glow);
+}
+#resumeRunBtn[hidden]{ display:none !important; }
 #blockedChip{
   position:absolute; top:0; left:50%; transform: translateX(-50%);
   z-index:12; border:0; cursor:pointer; white-space:nowrap;
