@@ -15,7 +15,7 @@ Puzzle a blocchi in stile Block Blast, versione neon. Trascina i pezzi dal vasso
 - 3 temi colori: Neon, Candy, Sunset
 - Power-up: rotazioni (3 a partita) e bombe (area 3×3)
 - Annulla: 1 volta per partita per tornare indietro dopo una mossa sbagliata
-- Mescola pezzi: 1 volta per partita quando sei bloccato senza mosse
+- Mescola pezzi: 1 volta per partita per cambiare i pezzi nel vassoio
 - Classifiche locali per modalità con punteggi, linee e combo
 - Livelli e streaks basati sulle linee totali completate
 - Tutorial rapido accessibile dalle impostazioni
@@ -30,8 +30,8 @@ Puzzle a blocchi in stile Block Blast, versione neon. Trascina i pezzi dal vasso
 3. Completa una riga o una colonna intera per farla esplodere e ottenere punti.
 4. Più linee completi insieme, maggiore sarà il combo e il punteggio bonus.
 5. Usa le rotazioni per ruotare un pezzo nel vassoio e la bomba per distruggere un'area 3×3.
-6. Se non hai più mosse, puoi usare **Annulla** (1 volta/partita) o **Mescola pezzi** (1 volta/partita).
-7. La partita finisce quando nessun pezzo entra più nella griglia.
+6. **Annulla** e **Mescola pezzi** sono disponibili una volta per partita, quando ti servono.
+7. La partita finisce quando nessun pezzo entra più nella griglia: il punteggio viene salvato in classifica.
 
 ## Installazione PWA
 

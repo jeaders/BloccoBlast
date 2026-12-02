@@ -504,12 +504,15 @@ function renderTray(animate) {
 /* ============================================================
    REFILL
    ============================================================ */
-function refill() {
+// forceFit lo usa solo il power-up "Mescola": il rifornimento normale NON
+// garantisce un pezzo giocabile, altrimenti non si finisce mai la partita
+// (era il motivo per cui la classica non arrivava mai al game over)
+function refill(forceFit) {
   const set = [newPiece(), newPiece(), newPiece()];
-  if (!set.some(p => anyPlacement(p.shape))) {
+  if (forceFit) {
     for (let g = 0; g < 90; g++) {
-      set[randInt(3)] = newPiece();
       if (set.some(p => anyPlacement(p.shape))) break;
+      set[randInt(3)] = newPiece();
     }
     if (!set.some(p => anyPlacement(p.shape))) set[0] = { shape: SHAPES[0], color: randColor() };
   }
@@ -814,10 +817,11 @@ function undoMove() {
 function shufflePieces() {
   if (!S.running || S.over || S.paused || S.shuffleLeft <= 0) return;
   S.shuffleLeft--;
-  refill();
+  refill(true); // il power-up garantisce un vassoio giocabile
   updateHUD();
   sfxTap();
   toast("Pezzi rimescolati");
+  checkGameOver();
 }
 
 /* ============================================================
@@ -1329,10 +1333,8 @@ function checkGameOver() {
   if (!S.running || S.over || S.paused) return;
   if (S.pieces.every(p => !p)) return;
   if (anyPieceFits()) return;
-  if (S.bombs > 0) { toast("Nessuna mossa! Usa una bomba", 3000); triggerHint(bombBtn); return; }
-  if (S.shuffleLeft > 0) { toast("Bloccato! Usa Mescola pezzi o Annulla", 4000); triggerHint(shuffleBtn); return; }
-  if (S.undoLeft > 0 && lastUndoSnap) { toast("Bloccato! Usa Annulla per tornare indietro", 4000); triggerHint(undoBtn); return; }
-  gameOver();
+  // nessun pezzo entra: la partita finisce subito e il punteggio va in classifica
+  gameOver("Nessuna mossa disponibile");
 }
 function gameOver(reason) {
   if (S.over) return;

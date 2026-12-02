@@ -1,4 +1,4 @@
-const CACHE = "bb-v4";
+const CACHE = "bb-v5";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,7 +10,8 @@ const ASSETS = [
   "./icon-512.png",
   "./icon-512-maskable.png",
   "./apple-touch-icon.png",
-  "./og-image.svg"
+  "./og-image.svg",
+  "./og-image.png"
 ];
 
 self.addEventListener("install", (e) => {
