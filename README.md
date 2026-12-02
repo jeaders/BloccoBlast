@@ -8,11 +8,11 @@ Puzzle a blocchi in stile Block Blast, in versione neon. Trascina i pezzi dal va
 [![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)](app.js)
 [![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white)](styles.css)
 
-<img src="banner.svg" alt="BloccoBlast — banner" width="100%"/>
+![BloccoBlast — banner](banner.svg)
 
 ## Anteprima in gioco
 
-<img src="screenshot.svg" alt="BloccoBlast — schermata di gioco" width="320"/>
+![BloccoBlast — schermata di gioco](screenshot.svg)
 
 ---
 

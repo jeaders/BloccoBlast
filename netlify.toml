@@ -1,0 +1,29 @@
+# Netlify configuration for BloccoBlast
+# Connect this GitHub repository on netlify.com and deploys will run automatically on every push to main.
+
+[build]
+  base = "/"
+  publish = "/"
+  command = "echo 'No build step required (static HTML/CSS/JS)'"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.json"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
