@@ -1,0 +1,23 @@
+{
+  "name": "bloccoblast",
+  "version": "1.0.0",
+  "description": "Puzzle a blocchi in stile Block Blast, in versione neon. Trascina i pezzi dal vassoio sulla griglia, completa righe e colonne per farle esplodere e fai il punteggio più alto. Giocabile su PC, smartphone e tablet, anche offline dopo la prima visita.",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeaders/BloccoBlast.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/jeaders/BloccoBlast/issues"
+  },
+  "homepage": "https://github.com/jeaders/BloccoBlast#readme",
+  "dependencies": {
+    "puppeteer": "^22.15.0"
+  }
+}

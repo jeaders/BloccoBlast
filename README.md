@@ -12,7 +12,7 @@ Puzzle a blocchi in stile Block Blast, in versione neon. Trascina i pezzi dal va
 
 ## Anteprima in gioco
 
-![BloccoBlast — schermata di gioco](screenshot.png){width="400"}
+![BloccoBlast — sessione di gioco](gameplay.png){width="400"}
 
 ---
 
@@ -78,7 +78,7 @@ BloccoBlast/
 ├── manifest.json     # Manifest PWA
 ├── icon.svg          # Icona PWA (512×512)
 ├── banner.png        # Banner per README e pagine di distribuzione
-├── screenshot.png    # Schermata rappresentativa del gioco
+├── gameplay.png     # Screenshot di una sessione di gioco reale
 ├── og-image.svg      # Immagine Open Graph (1200×630)
 ├── itch-cover.svg    # Copertina per itch.io (1600×900)
 ├── itch-screenshot.svg # Screenshot per galleria itch.io (1280×720)
