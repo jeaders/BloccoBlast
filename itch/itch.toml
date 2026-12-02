@@ -1,0 +1,3 @@
+[build]
+format = "html5"
+html = "index.html"
