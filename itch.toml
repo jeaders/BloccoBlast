@@ -1,0 +1,6 @@
+[build]
+html = "index.html"
+
+[embed]
+width = 800
+height = 1000
