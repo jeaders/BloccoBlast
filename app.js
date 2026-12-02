@@ -168,6 +168,9 @@ const tutorialScreen = $("#tutorialScreen");
 const tutorialStepEl = $("#tutorialStep");
 const tutPrev = $("#tutPrev"), tutNext = $("#tutNext"), tutClose = $("#tutClose");
 let lastUndoSnap = null;
+// contatore delle mosse: i timeout di esplosione/refill di una mossa annullata
+// non devono toccare la griglia e il vassoio ripristinati
+let moveSeq = 0;
 let tutIdx = 0;
 
 /* ============================================================
@@ -606,6 +609,7 @@ function lineFlash(horizontal, index, geom) {
 function placePiece(idx, r0, c0) {
   const piece = S.pieces[idx];
   if (!piece) return;
+  const seq = ++moveSeq;
   // fotografia prima di OGNI mossa: Annulla torna indietro di una sola mossa
   if (S.undoLeft > 0) lastUndoSnap = undoSnap();
   const shape = piece.shape;
@@ -615,7 +619,7 @@ function placePiece(idx, r0, c0) {
   const holder = slotEls[idx].querySelector(".piece");
   if (holder) holder.classList.add("gone");
   S.pieces[idx] = null;
-  setTimeout(() => { if (!S.pieces[idx]) renderTray(false); }, 120);
+  setTimeout(() => { if (seq === moveSeq && !S.pieces[idx]) renderTray(false); }, 120);
 
   S.score += shape.cells.length;
   sfxPlace();
@@ -648,7 +652,10 @@ function placePiece(idx, r0, c0) {
       return m;
     });
     ax /= coords.length; ay /= coords.length;
-    coords.forEach(([r, c], i) => setTimeout(() => explodeCell(r, c, rects[i]), i * 14));
+    coords.forEach(([r, c], i) => setTimeout(() => {
+      if (seq !== moveSeq) return; // mossa annullata: la griglia è già stata ripristinata
+      explodeCell(r, c, rects[i]);
+    }, i * 14));
 
     rows.forEach(r => lineFlash(true, r, geom));
     cols.forEach(c => lineFlash(false, c, geom));
@@ -701,7 +708,10 @@ function placePiece(idx, r0, c0) {
   }
 
   if (S.pieces.every(p => p === null)) {
-    setTimeout(() => { refill(); updateHUD(); checkGameOver(); }, 220);
+    setTimeout(() => {
+      if (seq !== moveSeq) return; // annullata prima del refill: tieni il pezzo restituito
+      refill(); updateHUD(); checkGameOver();
+    }, 220);
   } else {
     checkGameOver();
   }
@@ -815,6 +825,7 @@ function undoApply(sn) {
 function undoMove() {
   if (!S.undoLeft || !lastUndoSnap || (!S.running && !S.over)) return;
   const snap = lastUndoSnap;
+  moveSeq++; // invalida esplosioni e refill ancora in coda per la mossa annullata
   S.undoLeft = 0;
   lastUndoSnap = null;
   if (drag) onCancel();
@@ -1077,6 +1088,7 @@ function handleBoardClick(e) {
   detonate(pt.r, pt.c);
 }
 function detonate(r0, c0) {
+  const seq = ++moveSeq;
   if (S.undoLeft > 0) lastUndoSnap = undoSnap(); // la bomba è una mossa
   S.bombs--;
   S.bombArmed = false;
@@ -1108,7 +1120,7 @@ function detonate(r0, c0) {
   S.score += n * 5;
   updateHUD();
   checkGoal();
-  setTimeout(checkGameOver, 260);
+  setTimeout(() => { if (seq === moveSeq) checkGameOver(); }, 260);
 }
 
 /* ============================================================
