@@ -504,6 +504,22 @@ body{
   box-shadow: 0 12px 28px rgba(0,0,0,.45), 0 0 26px var(--glow);
 }
 #installAppBtn[hidden]{ display:none !important; }
+#blockedChip{
+  position:absolute; top:0; left:50%; transform: translateX(-50%);
+  z-index:12; border:0; cursor:pointer; white-space:nowrap;
+  padding: 7px 14px; border-radius: 99px;
+  font-family: var(--font); font-size: clamp(9px,2.4vw,11px); font-weight:900;
+  letter-spacing:.1em; color:#0a0618;
+  background: linear-gradient(100deg, var(--accent), var(--accent2));
+  box-shadow: 0 8px 22px rgba(0,0,0,.45), 0 0 22px var(--glow);
+  animation: chipFloat 2.4s ease-in-out infinite;
+}
+#blockedChip[hidden]{ display:none; }
+#blockedChip:active{ transform: translateX(-50%) scale(.96); }
+@keyframes chipFloat{
+  0%,100%{ opacity:.9; box-shadow: 0 8px 22px rgba(0,0,0,.45), 0 0 14px var(--glow) }
+  50%{ opacity:1; box-shadow: 0 8px 22px rgba(0,0,0,.45), 0 0 30px var(--glow) }
+}
 #noMovesActions{ display:flex; flex-direction:column; gap:10px; margin: 16px 0 12px; }
 #noMovesActions:empty{ display:none; }
 #noMovesText{

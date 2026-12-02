@@ -1061,8 +1061,12 @@ function toggleBomb() {
   if (S.bombs <= 0) { toast("Nessuna bomba disponibile"); sfxInvalid(); return; }
   S.bombArmed = !S.bombArmed;
   bombBtn.classList.toggle("armed", S.bombArmed);
-  if (S.bombArmed) { toast("Tocca una cella per far esplodere l'area 3×3"); frameEl.style.cursor = "crosshair"; }
-  else { frameEl.style.cursor = ""; clearGhost(); }
+  if (S.bombArmed) { blockedChip.hidden = true; toast("Tocca una cella per far esplodere l'area 3×3"); frameEl.style.cursor = "crosshair"; }
+  else {
+    frameEl.style.cursor = ""; clearGhost();
+    // bomba annullata: se la griglia è ancora bloccata torna il pannello
+    if (S.running && !S.over && !S.paused) checkGameOver();
+  }
 }
 function handleBoardClick(e) {
   if (!S.bombArmed || !S.running || S.over || S.paused) return;
@@ -1337,6 +1341,7 @@ function resumeGame() {
 }
 function quitToHome() {
   S.running = false; S.paused = false; S.over = false;
+  hideNoMoves();
   stopTick();
   if (drag) onCancel();
   timerEl.hidden = true;
@@ -1351,6 +1356,7 @@ function quitToHome() {
 }
 /* ---- nessuna mossa: power-up o game over ---- */
 const noMovesScreen = $("#noMovesScreen");
+const blockedChip = $("#blockedChip");
 let noMovesShown = false;
 function rescueOptions() {
   const opts = [];
@@ -1362,6 +1368,7 @@ function rescueOptions() {
 function hideNoMoves() {
   noMovesShown = false;
   noMovesScreen.classList.remove("show");
+  blockedChip.hidden = true;
 }
 function showNoMoves(opts) {
   const box = $("#noMovesActions");
@@ -1374,20 +1381,30 @@ function showNoMoves(opts) {
     b.addEventListener("click", () => { sfxTap(); hideNoMoves(); runRescue(o.id); });
     box.appendChild(b);
   });
+  blockedChip.hidden = true;
   noMovesShown = true;
   noMovesScreen.classList.add("show");
 }
 function runRescue(id) {
   if (id === "bomb") {
+    // niente chip qui: coprirebbe le celle da toccare per mirare.
+    // Annullando la bomba (toggleBomb) il pannello torna da solo.
     if (!S.bombArmed) toggleBomb();
     toast("Tocca una cella per far esplodere l'area 3×3", 3200);
   } else if (id === "shuffle") {
     shufflePieces();
   } else if (id === "rotate") {
+    blockedChip.hidden = false;
     toast("Tocca un pezzo del vassoio per ruotarlo", 3400);
   }
   updateHUD();
 }
+// riapre le opzioni finché la partita è ancora bloccata
+blockedChip.addEventListener("click", () => {
+  sfxTap();
+  hideNoMoves();
+  checkGameOver();
+});
 $("#noMovesEnd").addEventListener("click", () => {
   sfxTap();
   hideNoMoves();
@@ -1396,7 +1413,7 @@ $("#noMovesEnd").addEventListener("click", () => {
 function checkGameOver() {
   if (!S.running || S.over || S.paused) return;
   if (S.pieces.every(p => !p)) return;
-  if (anyPieceFits()) { if (noMovesShown) hideNoMoves(); return; }
+  if (anyPieceFits()) { hideNoMoves(); return; } // mossa tornata possibile: via pannello e chip
   if (noMovesShown) return; // la scelta è già a schermo: aspetta il giocatore
   const opts = rescueOptions();
   if (!opts.length) { gameOver("Nessuna mossa disponibile"); return; }
