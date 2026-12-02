@@ -504,6 +504,12 @@ body{
   box-shadow: 0 12px 28px rgba(0,0,0,.45), 0 0 26px var(--glow);
 }
 #installAppBtn[hidden]{ display:none !important; }
+#noMovesActions{ display:flex; flex-direction:column; gap:10px; margin: 16px 0 12px; }
+#noMovesActions:empty{ display:none; }
+#noMovesText{
+  font-size: clamp(12px,3.2vw,14px); line-height:1.65;
+  color: rgba(255,255,255,.78); margin: 0;
+}
 #installText.steps{
   text-align:left; font-size: clamp(12px,3.2vw,14px); line-height:1.75;
   color: rgba(255,255,255,.82); margin: 0 0 16px;

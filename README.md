@@ -30,8 +30,9 @@ Puzzle a blocchi in stile Block Blast, versione neon. Trascina i pezzi dal vasso
 3. Completa una riga o una colonna intera per farla esplodere e ottenere punti.
 4. Più linee completi insieme, maggiore sarà il combo e il punteggio bonus.
 5. Usa le rotazioni per ruotare un pezzo nel vassoio e la bomba per distruggere un'area 3×3.
-6. **Annulla** e **Mescola pezzi** sono disponibili una volta per partita, quando ti servono.
-7. La partita finisce quando nessun pezzo entra più nella griglia: il punteggio viene salvato in classifica.
+6. Se non entra più nessun pezzo l'app chiede come salvarsi: puoi usare una bomba, mescolare i pezzi o ruotarne uno, oppure chiudere la partita.
+7. La partita finisce quando nessun pezzo entra e non hai più power-up: il punteggio viene salvato in classifica.
+8. **Annulla** (1 volta per partita) riporta indietro solo l'ultima mossa fatta.
 
 ## Installazione PWA
 

@@ -334,9 +334,12 @@ function makeBlock(colorIdx, cls) {
   b.style.setProperty("--bc", "var(--c" + (colorIdx || 0) + ")");
   return b;
 }
+function clearBoardDom() {
+  cellEls.forEach(c => { c.innerHTML = ""; c.className = "cell"; });
+}
 function resetGrid() {
   S.grid = Array.from({ length: N }, () => Array(N).fill(null));
-  cellEls.forEach(c => { c.innerHTML = ""; c.className = "cell"; });
+  clearBoardDom();
 }
 /* ridisegna tutta la griglia dallo stato (usato quando le righe salgono) */
 function redrawBoard(animate) {
@@ -519,6 +522,18 @@ function refill(forceFit) {
   S.pieces = set;
   renderTray(true);
 }
+// esiste una rotazione di un pezzo del vassoio che entra in griglia?
+function anyRotatedFits() {
+  return S.pieces.some(p => {
+    if (!p) return false;
+    let sh = p.shape;
+    for (let i = 0; i < 4; i++) {
+      sh = rotateShape(sh);
+      if (anyPlacement(sh)) return true;
+    }
+    return false;
+  });
+}
 
 /* ============================================================
    PIAZZAMENTO / LINEE
@@ -591,7 +606,8 @@ function lineFlash(horizontal, index, geom) {
 function placePiece(idx, r0, c0) {
   const piece = S.pieces[idx];
   if (!piece) return;
-  if (S.undoLeft > 0 && !lastUndoSnap) lastUndoSnap = undoSnap();
+  // fotografia prima di OGNI mossa: Annulla torna indietro di una sola mossa
+  if (S.undoLeft > 0) lastUndoSnap = undoSnap();
   const shape = piece.shape;
 
   shape.cells.forEach(([dr, dc], i) => setBlock(r0 + dr, c0 + dc, piece.color, i));
@@ -802,7 +818,8 @@ function undoMove() {
   lastUndoSnap = null;
   if (drag) onCancel();
   undoApply(snap);
-  resetGrid();
+  // solo il DOM va ripulito: resetGrid() azzererebbe anche S.grid appena ripristinata
+  clearBoardDom();
   redrawBoard(false);
   renderTray(false);
   updateHUD();
@@ -1031,6 +1048,7 @@ function tryRotate(idx) {
   sfxRotate();
   if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
   updateHUD();
+  checkGameOver(); // se dopo la rotazione resta bloccato si riapre la scelta
 }
 function triggerHint(el) {
   el.classList.remove("hint");
@@ -1054,6 +1072,7 @@ function handleBoardClick(e) {
   detonate(pt.r, pt.c);
 }
 function detonate(r0, c0) {
+  if (S.undoLeft > 0) lastUndoSnap = undoSnap(); // la bomba è una mossa
   S.bombs--;
   S.bombArmed = false;
   bombBtn.classList.remove("armed");
@@ -1265,6 +1284,7 @@ function startGame(mode) {
   S.undoLeft = 1;
   S.shuffleLeft = 1;
   lastUndoSnap = null;
+  hideNoMoves();
 
   if (S.mode === "daily") {
     const info = dailyInfo();
@@ -1329,15 +1349,62 @@ function quitToHome() {
   renderStyles();
   showScreen("homeScreen");
 }
+/* ---- nessuna mossa: power-up o game over ---- */
+const noMovesScreen = $("#noMovesScreen");
+let noMovesShown = false;
+function rescueOptions() {
+  const opts = [];
+  if (S.bombs > 0) opts.push({ id: "bomb", label: "Usa una bomba (" + S.bombs + ")" });
+  if (S.shuffleLeft > 0) opts.push({ id: "shuffle", label: "Mescola pezzi (" + S.shuffleLeft + ")" });
+  if (S.rotations > 0 && anyRotatedFits()) opts.push({ id: "rotate", label: "Ruota un pezzo (" + S.rotations + ")" });
+  return opts;
+}
+function hideNoMoves() {
+  noMovesShown = false;
+  noMovesScreen.classList.remove("show");
+}
+function showNoMoves(opts) {
+  const box = $("#noMovesActions");
+  box.innerHTML = "";
+  opts.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "ghost-btn wide";
+    b.textContent = o.label;
+    b.dataset.rescue = o.id;
+    b.addEventListener("click", () => { sfxTap(); hideNoMoves(); runRescue(o.id); });
+    box.appendChild(b);
+  });
+  noMovesShown = true;
+  noMovesScreen.classList.add("show");
+}
+function runRescue(id) {
+  if (id === "bomb") {
+    if (!S.bombArmed) toggleBomb();
+    toast("Tocca una cella per far esplodere l'area 3×3", 3200);
+  } else if (id === "shuffle") {
+    shufflePieces();
+  } else if (id === "rotate") {
+    toast("Tocca un pezzo del vassoio per ruotarlo", 3400);
+  }
+  updateHUD();
+}
+$("#noMovesEnd").addEventListener("click", () => {
+  sfxTap();
+  hideNoMoves();
+  gameOver("Nessuna mossa disponibile");
+});
 function checkGameOver() {
   if (!S.running || S.over || S.paused) return;
   if (S.pieces.every(p => !p)) return;
-  if (anyPieceFits()) return;
-  // nessun pezzo entra: la partita finisce subito e il punteggio va in classifica
-  gameOver("Nessuna mossa disponibile");
+  if (anyPieceFits()) { if (noMovesShown) hideNoMoves(); return; }
+  if (noMovesShown) return; // la scelta è già a schermo: aspetta il giocatore
+  const opts = rescueOptions();
+  if (!opts.length) { gameOver("Nessuna mossa disponibile"); return; }
+  showNoMoves(opts);
 }
 function gameOver(reason) {
   if (S.over) return;
+  hideNoMoves();
   S.over = true;
   S.running = false;
   S.paused = false;
