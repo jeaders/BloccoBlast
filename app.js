@@ -38,7 +38,7 @@ function hash32(str) {
    COSTANTI
    ============================================================ */
 const N = 8;
-const MAX_ROT = 5, MAX_BOMB = 3, COLORS = 6;
+const MAX_ROT = 5, MAX_BOMB = 3, MAX_UNDO = 3, COLORS = 6;
 const LB_MAX = 10;
 
 /* ============================================================
@@ -162,15 +162,18 @@ const statusFill  = $("#statusFill");
 const statusVal   = $("#statusVal");
 const pauseBtn  = $("#pauseBtn");
 const undoBtn   = $("#undoBtn");
+const undoCountEl = $("#undoCount");
 const shuffleBtn  = $("#shuffleBtn"), shuffleCountEl = $("#shuffleCount");
 const pbRotEl   = $("#pbRot"), pbBombEl = $("#pbBomb");
 const tutorialScreen = $("#tutorialScreen");
 const tutorialStepEl = $("#tutorialStep");
 const tutPrev = $("#tutPrev"), tutNext = $("#tutNext"), tutClose = $("#tutClose");
 let lastUndoSnap = null;
-// contatore delle mosse: i timeout di esplosione/refill di una mossa annullata
-// non devono toccare la griglia e il vassoio ripristinati
+// ogni azione ha un id; annullarla alza undoCancel, così i suoi timer
+// (esplosioni, refill) vengono ignorati invece di toccare la griglia ripristinata
 let moveSeq = 0;
+let undoCancel = 0;
+let boomQueue = [];
 let tutIdx = 0;
 
 /* ============================================================
@@ -619,7 +622,7 @@ function placePiece(idx, r0, c0) {
   const holder = slotEls[idx].querySelector(".piece");
   if (holder) holder.classList.add("gone");
   S.pieces[idx] = null;
-  setTimeout(() => { if (seq === moveSeq && !S.pieces[idx]) renderTray(false); }, 120);
+  setTimeout(() => { if (seq >= undoCancel && !S.pieces[idx]) renderTray(false); }, 120);
 
   S.score += shape.cells.length;
   sfxPlace();
@@ -652,10 +655,16 @@ function placePiece(idx, r0, c0) {
       return m;
     });
     ax /= coords.length; ay /= coords.length;
-    coords.forEach(([r, c], i) => setTimeout(() => {
-      if (seq !== moveSeq) return; // mossa annullata: la griglia è già stata ripristinata
-      explodeCell(r, c, rects[i]);
-    }, i * 14));
+    boomQueue = boomQueue.filter((b) => !b.done);
+    coords.forEach(([r, c], i) => {
+      const item = { r, c, rect: rects[i], done: false, t: 0 };
+      item.t = setTimeout(() => {
+        item.done = true;
+        if (seq < undoCancel) return; // mossa annullata: la griglia è già stata ripristinata
+        explodeCell(r, c, item.rect);
+      }, i * 14);
+      boomQueue.push(item);
+    });
 
     rows.forEach(r => lineFlash(true, r, geom));
     cols.forEach(c => lineFlash(false, c, geom));
@@ -686,6 +695,12 @@ function placePiece(idx, r0, c0) {
       S.bombProgress -= 5;
       if (S.bombs < MAX_BOMB) { S.bombs++; floatText("+1 BOMBA", fr.width / 2, fr.height * 0.7, true); }
     }
+    // le combo ricaricano l'Annulla: un DOPPIO/TRIPLO o una serie di linee
+    // di fila restituiscono un annullamento extra (fino a MAX_UNDO)
+    if ((S.combo >= 2 || L >= 2) && S.undoLeft < MAX_UNDO) {
+      S.undoLeft++;
+      floatText("+1 ANNULLA", fr.width / 2, fr.height * 0.58, true);
+    }
     // Inferno: ogni linea rimanda la prossima riga
     if (S.mode === "endless") {
       const before = S.riseIn;
@@ -709,7 +724,7 @@ function placePiece(idx, r0, c0) {
 
   if (S.pieces.every(p => p === null)) {
     setTimeout(() => {
-      if (seq !== moveSeq) return; // annullata prima del refill: tieni il pezzo restituito
+      if (seq < undoCancel) return; // annullata prima del refill: tieni il pezzo restituito
       refill(); updateHUD(); checkGameOver();
     }, 220);
   } else {
@@ -738,6 +753,8 @@ function updateHUD() {
   pbRotEl.style.width = (S.rotations >= MAX_ROT ? 100 : (S.rotProgress / 3) * 100) + "%";
   pbBombEl.style.width = (S.bombs >= MAX_BOMB ? 100 : (S.bombProgress / 5) * 100) + "%";
   updateStatusBar();
+  undoCountEl.textContent = S.undoLeft;
+  undoCountEl.hidden = S.undoLeft <= 0;
   undoBtn.classList.toggle("off", !(S.undoLeft > 0 && lastUndoSnap));
   shuffleBtn.classList.toggle("empty", S.shuffleLeft <= 0);
   shuffleCountEl.textContent = S.shuffleLeft;
@@ -793,7 +810,25 @@ function updateStatusBar() {
 /* ============================================================
    ANNULLA / MESCOLA
    ============================================================ */
+// le celle delle linee completate si svuotano a scaglioni: per fotografare
+// lo stato devo prima far finire quelle ancora in coda, altrimenti Annulla
+// ripristinerebbe una griglia a metà
+function flushBooms() {
+  if (!boomQueue.length) return;
+  const q = boomQueue;
+  boomQueue = [];
+  q.forEach((b) => {
+    clearTimeout(b.t);
+    if (!b.done) { b.done = true; explodeCell(b.r, b.c, b.rect); }
+  });
+}
+// annullamento: le esplosioni della mossa annullata non devono più avvenire
+function dropBooms() {
+  boomQueue.forEach((b) => clearTimeout(b.t));
+  boomQueue = [];
+}
 function undoSnap() {
+  flushBooms(); // la fotografia va scattata a esplosioni finite
   return {
     grid: S.grid.map((row) => row.slice()),
     score: S.score, combo: S.combo, lines: S.lines, bestCombo: S.bestCombo,
@@ -825,8 +860,9 @@ function undoApply(sn) {
 function undoMove() {
   if (!S.undoLeft || !lastUndoSnap || (!S.running && !S.over)) return;
   const snap = lastUndoSnap;
-  moveSeq++; // invalida esplosioni e refill ancora in coda per la mossa annullata
-  S.undoLeft = 0;
+  undoCancel = moveSeq + 1; // invalida refill e ricontrolli ancora in coda per la mossa annullata
+  dropBooms();
+  S.undoLeft = Math.max(0, S.undoLeft - 1);
   lastUndoSnap = null;
   if (drag) onCancel();
   undoApply(snap);
@@ -870,8 +906,8 @@ const TUTORIAL_STEPS = [
     t: "Hai 3 rotazioni e 1 bomba per partita: ruota i pezzi nel vassoio e usa la bomba su un'area 3×3."
   },
   {
-    h: "Annulla (1 a partita)",
-    t: "Hai un annullamento per partita per tornare indietro dopo una mossa sbagliata."
+    h: "Annulla (1 a partita, poi con le combo)",
+    t: "Parti con un annullamento per partita: vale dopo un piazzamento, una rotazione o una bomba. Ogni combo (doppio, triplo o linee di fila) te ne restituisce uno, fino a 3."
   },
   {
     h: "Mescola pezzi",
@@ -1052,6 +1088,8 @@ function tryRotate(idx) {
   const piece = S.pieces[idx];
   if (!piece) return;
   if (S.rotations <= 0) { toast("Nessuna rotazione disponibile"); sfxInvalid(); triggerHint(rotBtn); return; }
+  // anche la rotazione è una mossa annullabile: fotografia prima di cambiare forma
+  if (S.undoLeft > 0) lastUndoSnap = undoSnap();
   S.rotations--;
   piece.shape = rotateShape(piece.shape);
   renderTray(false);
@@ -1120,7 +1158,7 @@ function detonate(r0, c0) {
   S.score += n * 5;
   updateHUD();
   checkGoal();
-  setTimeout(() => { if (seq === moveSeq) checkGameOver(); }, 260);
+  setTimeout(() => { if (seq >= undoCancel) checkGameOver(); }, 260);
 }
 
 /* ============================================================
@@ -1404,7 +1442,7 @@ function resumeRun() {
     S.riseIn = o.riseIn || 3;
     S.riseCycle = o.riseCycle || S.riseEvery;
     S.goal = o.goal && typeof o.goal === "object" ? { ...o.goal } : null;
-    S.undoLeft = o.undoLeft | 0;
+    S.undoLeft = Math.min(MAX_UNDO, o.undoLeft | 0);
     S.shuffleLeft = o.shuffleLeft | 0;
     S.grid = o.grid.map(row => Array.from({ length: N }, (_, i) => {
       const v = row ? row[i] : null;
@@ -1445,6 +1483,8 @@ function startGame(mode, resume) {
   S.undoLeft = 1;
   S.shuffleLeft = 1;
   lastUndoSnap = null;
+  undoCancel = moveSeq + 1; // i timer della partita precedente non toccano quella nuova
+  dropBooms();
   hideNoMoves();
 
   if (S.mode === "daily") {

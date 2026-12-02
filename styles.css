@@ -132,6 +132,14 @@ body{
 }
 .icon-btn:active{ transform: scale(.9); background: rgba(255,255,255,.18); }
 .icon-btn.off{ opacity:.4; }
+#undoBtn{ position:relative; }
+.undo-badge{
+  position:absolute; top:-4px; right:-4px; min-width:15px; height:15px; padding:0 3px;
+  border-radius:8px; background: linear-gradient(135deg, var(--accent), #ff7a59);
+  color:#0a0b20; font-size:9.5px; font-weight:900; line-height:15px; text-align:center;
+  box-shadow: 0 2px 6px rgba(0,0,0,.45); pointer-events:none;
+}
+.undo-badge[hidden]{ display:none; }
 .timer-pill{
   display:flex; align-items:center; gap:4px;
   font-size: clamp(11px,2.6vw,14px); font-weight:900; padding:6px 10px; border-radius:12px;

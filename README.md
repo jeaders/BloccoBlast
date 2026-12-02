@@ -14,7 +14,7 @@ Puzzle a blocchi in stile Block Blast, versione neon. Trascina i pezzi dal vasso
 - 6 skin dei blocchi: Neon, Gel, Gemme, Pixel, Metallo, Doodle
 - 3 temi colori: Neon, Candy, Sunset
 - Power-up: rotazioni (3 a partita) e bombe (area 3×3)
-- Annulla: 1 volta per partita per tornare indietro dopo una mossa sbagliata
+- Annulla: 1 volta per partita per tornare indietro dopo un piazzamento, una rotazione o una bomba; ogni combo te ne restituisce uno (max 3)
 - Mescola pezzi: 1 volta per partita per cambiare i pezzi nel vassoio
 - Classifiche locali per modalità con punteggi, linee e combo
 - Livelli e streaks basati sulle linee totali completate
@@ -32,7 +32,7 @@ Puzzle a blocchi in stile Block Blast, versione neon. Trascina i pezzi dal vasso
 5. Usa le rotazioni per ruotare un pezzo nel vassoio e la bomba per distruggere un'area 3×3.
 6. Se non entra più nessun pezzo l'app chiede come salvarsi: puoi usare una bomba, mescolare i pezzi o ruotarne uno, oppure chiudere la partita.
 7. La partita finisce quando nessun pezzo entra e non hai più power-up: il punteggio viene salvato in classifica.
-8. **Annulla** (1 volta per partita) riporta indietro solo l'ultima mossa fatta.
+8. **Annulla** (1 all'inizio, poi ne guadagni uno per ogni combo, max 3) riporta indietro solo l'ultima mossa fatta: un piazzamento, una rotazione o una bomba.
 
 ## Installazione PWA
 
