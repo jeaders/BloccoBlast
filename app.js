@@ -1556,6 +1556,7 @@ document.addEventListener("gesturestart", e => e.preventDefault());
 const installScreen = $("#installScreen");
 const installNowBtn = $("#installNow");
 const installLaterBtn = $("#installLater");
+const installAppBtn = $("#installAppBtn");
 const homeEl = $("#homeScreen");
 const INSTALL_SNOOZE_MS = 3 * 86400000; // dopo un "NON ORA" niente domande per 3 giorni
 let deferredInstall = null;
@@ -1583,6 +1584,23 @@ function showInstallPrompt() {
   installScreen.classList.add("show");
 }
 
+// apre il dialogo nativo (o dice se l'utente l'ha annullato)
+async function runInstallPrompt() {
+  const ev = deferredInstall;
+  if (!ev) return false;
+  deferredInstall = null;
+  try {
+    await ev.prompt();
+    const choice = await ev.userChoice;
+    return !!(choice && choice.outcome === "accepted");
+  } catch (err) {
+    return false;
+  }
+}
+function installHint() {
+  toast(isIOS ? "Condividi → \"Aggiungi a Home\"" : "Menu del browser → \"Aggiungi alla schermata home\"", 4200);
+}
+
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredInstall = e;
@@ -1591,24 +1609,26 @@ window.addEventListener("beforeinstallprompt", (e) => {
 window.addEventListener("appinstalled", () => {
   deferredInstall = null;
   dismissInstall();
+  installAppBtn.hidden = true;
   toast("App installata. Buon divertimento!", 2600);
 });
 
 installNowBtn.addEventListener("click", async () => {
   sfxTap();
-  if (!deferredInstall) { dismissInstall(); return; } // su iOS il pannello è solo un promemoria
-  const ev = deferredInstall;
-  deferredInstall = null;
   installScreen.classList.remove("show");
-  try {
-    await ev.prompt();
-    const choice = await ev.userChoice;
-    if (!choice || choice.outcome !== "accepted") dismissInstall();
-  } catch (err) {
-    dismissInstall();
-  }
+  if (!deferredInstall) { dismissInstall(); return; } // su iOS il pannello è solo un promemoria
+  if (!(await runInstallPrompt())) dismissInstall();
 });
 installLaterBtn.addEventListener("click", () => { sfxTap(); dismissInstall(); });
+
+// impostazioni: chi ha scelto "NON ORA" può installare quando vuole
+installAppBtn.hidden = isAppInstalled();
+installAppBtn.addEventListener("click", async () => {
+  sfxTap();
+  if (isAppInstalled()) return;
+  if (!deferredInstall) { installHint(); return; }
+  if (!(await runInstallPrompt())) toast("Installazione annullata", 2200);
+});
 
 if (isIOS && !isAppInstalled()) {
   $("#installText").textContent = "Aggiungi BloccoBlast alla schermata Home: tocca il tasto Condividi del browser, poi \"Aggiungi a Home\".";
