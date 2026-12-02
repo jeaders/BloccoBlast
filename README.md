@@ -8,8 +8,6 @@ Puzzle a blocchi in stile Block Blast, versione neon. Trascina i pezzi dal vasso
 [![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)](app.js)
 [![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white)](styles.css)
 
-![BloccoBlast — banner](banner.png)
-
 ## Caratteristiche
 
 - 4 modalità: Classica (senza limiti di tempo), Sprint (5 minuti), Inferno (le righe salgono mentre giochi), Sfida del giorno (stesso puzzle per tutti)
@@ -84,7 +82,6 @@ BloccoBlast/
 ├── manifest.json     # Manifest PWA
 ├── icon.svg          # Icona PWA (512×512)
 ├── banner.svg        # Banner professionale (1280×400)
-├── banner.png        # Banner per README (1280×400)
 ├── netlify.toml      # Configurazione deploy automatico su Netlify
 ├── LICENSE           # Licenza MIT
 ├── README.md         # Questo file
