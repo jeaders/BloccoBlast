@@ -9,7 +9,7 @@ const fs = require('fs');
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu', '--window-size=1024,1200']
   });
   const page = await browser.newPage();
-  await page.setViewport({ width: 1024, height: 1200, deviceScaleFactor: 2 });
+  await page.setViewport({ width: 800, height: 960, deviceScaleFactor: 1.5 });
   await page.goto(gamePath, { waitUntil: 'networkidle0', timeout: 30000 });
 
   // Attendi che la home sia visibile
