@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /node_modules/
+Disallow: /screenshot-gameplay.js
+
+Sitemap: https://bloccoblast.netlify.app/sitemap.xml

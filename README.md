@@ -38,10 +38,18 @@ Puzzle a blocchi in stile Block Blast, versione neon. Trascina i pezzi dal vasso
 BloccoBlast è una Progressive Web App:
 
 1. Apri il sito sul browser del telefono.
-2. All'avvio l'app propone **INSTALLA**: conferma per aggiungerla alla schermata home (su iPhone: Condividi → "Aggiungi a Home").
+2. All'avvio l'app propone **INSTALLA**: conferma per aggiungerla alla schermata home.
+   Su iPhone e iPad Safari non ha un prompt automatico: il pannello mostra i passaggi, ovvero **Condividi → "Aggiungi alla schermata Home"** (funziona solo da Safari, non da Chrome su iOS).
 3. Se hai scelto **NON ORA**, puoi installarla dal menu del browser alla voce "Aggiungi alla schermata home".
 4. L'icona appare nella home: avviala come un'app nativa.
 5. Dopo la prima visita funziona completamente offline grazie al service worker.
+
+## SEO
+
+- `robots.txt` apre la scansione e indica la sitemap
+- `sitemap.xml` elenca la pagina pubblicata su Netlify
+- `index.html` contiene canonical, Open Graph, Twitter Card, dati strutturati `VideoGame` e il tag di verifica di Google Search Console
+- Se cambi dominio aggiorna `robots.txt`, `sitemap.xml`, `canonical`, `og:url`, `og:image` e il `homepage` di `package.json`
 
 ## Iniziare in locale
 
@@ -84,6 +92,10 @@ BloccoBlast/
 ├── icon.svg          # Icona PWA (512×512)
 ├── icon-192.png      # Icona PWA 192×192 (richiesta da Chrome per l'installazione)
 ├── icon-512.png      # Icona PWA 512×512
+├── icon-512-maskable.png  # Icona 512×512 con margine di sicurezza per Android
+├── apple-touch-icon.png   # Icona 180×180 per la schermata home di iPhone/iPad
+├── robots.txt        # Regole per i crawler
+├── sitemap.xml       # Sitemap XML del sito pubblicato
 ├── banner.svg        # Banner professionale (1280×400)
 ├── netlify.toml      # Configurazione deploy automatico su Netlify
 ├── LICENSE           # Licenza MIT

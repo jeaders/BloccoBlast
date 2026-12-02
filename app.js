@@ -1569,19 +1569,29 @@ function isAppInstalled() {
     window.navigator.standalone === true;
 }
 function installSnoozed() {
+  // su iOS il pannello è l'unica guida possibile: niente pausa di 3 giorni,
+  // altrimenti chi ha toccato "NON ORA" una volta non lo rivede più
+  if (isIOS) return false;
   const t = parseInt(store.get("bb_install_snooze", "0"), 10) || 0;
   return Date.now() - t < INSTALL_SNOOZE_MS;
 }
 function dismissInstall() {
-  store.set("bb_install_snooze", String(Date.now()));
+  if (!isIOS) store.set("bb_install_snooze", String(Date.now()));
   installScreen.classList.remove("show");
 }
-function showInstallPrompt() {
-  if (isAppInstalled() || installSnoozed()) return;
-  if (!deferredInstall && !isIOS) return;        // il browser non offre il prompt nativo
-  if (S.running || drag) return;
-  if (!homeEl.classList.contains("show")) return; // mai sopra classifiche, tutorial o pausa
+// apre il pannello; force = true lo mostra anche dalle impostazioni, fuori dalla home
+function openInstallPanel(force) {
+  if (isAppInstalled()) return;
+  if (!force) {
+    if (installSnoozed()) return;
+    if (S.running || drag) return;
+    if (!homeEl.classList.contains("show")) return; // mai sopra classifiche, tutorial o pausa
+  }
   installScreen.classList.add("show");
+}
+function showInstallPrompt() {
+  if (!deferredInstall && !isIOS) return; // il browser non offre il prompt nativo
+  openInstallPanel(false);
 }
 
 // apre il dialogo nativo (o dice se l'utente l'ha annullato)
@@ -1598,7 +1608,9 @@ async function runInstallPrompt() {
   }
 }
 function installHint() {
-  toast(isIOS ? "Condividi → \"Aggiungi a Home\"" : "Menu del browser → \"Aggiungi alla schermata home\"", 4200);
+  if (!window.isSecureContext) toast("L'installazione richiede HTTPS: apri il sito con https://", 4600);
+  else if (isIOS) toast("Condividi → \"Aggiungi a Home\" per installare l'app", 4200);
+  else toast("Menu del browser (⋮) → \"Installa app\" per avere l'app vera", 4400);
 }
 
 window.addEventListener("beforeinstallprompt", (e) => {
@@ -1626,12 +1638,20 @@ installAppBtn.hidden = isAppInstalled();
 installAppBtn.addEventListener("click", async () => {
   sfxTap();
   if (isAppInstalled()) return;
+  if (isIOS) { openInstallPanel(true); return; } // su iOS mostra i passaggi, sempre
   if (!deferredInstall) { installHint(); return; }
   if (!(await runInstallPrompt())) toast("Installazione annullata", 2200);
 });
 
+// iOS: Safari non ha il prompt di installazione, l'unica via è Condividi → Aggiungi a Home
 if (isIOS && !isAppInstalled()) {
-  $("#installText").textContent = "Aggiungi BloccoBlast alla schermata Home: tocca il tasto Condividi del browser, poi \"Aggiungi a Home\".";
+  const text = $("#installText");
+  text.classList.add("steps");
+  text.innerHTML =
+    "<b>Su iPhone e iPad si installa da Safari:</b><br>" +
+    "1. tocca <b>Condividi</b> (il quadrato con la freccia in su)<br>" +
+    "2. scegli <b>Aggiungi alla schermata Home</b><br>" +
+    "3. conferma <b>Aggiungi</b>";
   installNowBtn.textContent = "HO CAPITO";
   setTimeout(showInstallPrompt, 1200);
 }

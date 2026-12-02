@@ -1,4 +1,4 @@
-const CACHE = "bb-v2";
+const CACHE = "bb-v4";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,8 @@ const ASSETS = [
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
+  "./icon-512-maskable.png",
+  "./apple-touch-icon.png",
   "./og-image.svg"
 ];
 
